@@ -388,6 +388,22 @@ function syncProblems(now = new Date(2026, 9, 25, 12).getTime()) {
   const once = copyData(twice);
   once.skills.aftrekken_tot_100000.tier = 4;
   if (repairProfile(once, [], now)) fail('een goed niveau wordt verlaagd');
+
+  // Zeg het getal (D26): iPad B listened and the level went up; later iPad A only had the child
+  // check herself (recordPracticeOnly). B's level and answers stay, with A's later date and both sums.
+  const speakBase = skill(1, 10, at(16));
+  const listened = Object.assign(copyData(speakBase), { tier: 2, recentResults: [], totalAttempts: 18, lastPracticed: at(17, 10) });
+  const selfChecked = Object.assign(copyData(speakBase), { totalAttempts: 13, lastPracticed: at(17, 11) });
+  const speak = mergeSkill(speakBase, selfChecked, listened, true);
+  if (speak.tier !== 2 || speak.totalAttempts !== 21 || speak.lastPracticed !== at(17, 11)) {
+    fail(`zelf nakijken op de ene iPad gooit de antwoorden van de andere weg (niveau ${speak.tier}, ${speak.totalAttempts} sommen)`);
+  }
+  // A skill both iPads started since the shared version: no base for it, still combined.
+  try {
+    if (!mergeSkill(undefined, selfChecked, listened, true)) fail('een nieuw onderwerp op twee iPads verdwijnt');
+  } catch (e) {
+    fail(`een nieuw onderwerp op twee iPads geeft een fout (${e.message})`);
+  }
   return problems;
 }
 
@@ -527,6 +543,21 @@ function masteryRuleProblems() {
   const twice = state(ofEight(8), 3);
   recordAnswer(skill, twice, false, 4, false, { solutionShown: true, noDrop: true });
   if (twice.tier !== 3) problems.push('Keuzeregel: een tweede daling in één sessie gaat toch door');
+  // Zeg het getal, checked by the child herself (D26): practised, so not "lang niet geoefend" or
+  // "nieuw" again in the next round, but her own verdict changes neither the level nor the results.
+  const speak = CURRICULUM.skills.find((s) => s.exerciseType === 'getal_zeggen');
+  if (speak) {
+    const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    const practised = state(ofEight(8), 1);
+    practised.lastPracticed = weekAgo;
+    recordPracticeOnly(practised);
+    // 8 of 8 right, practised just now: "sterk" (a week-old date would make it "automatiseren").
+    if (classifySkill(speak, practised, {}).bucket !== 'sterk') problems.push('Keuzeregel: zelf nagekeken telt niet als geoefend');
+    if (practised.tier !== 1 || practised.recentResults.length !== 8) problems.push('Keuzeregel: zelf nagekeken verandert het niveau');
+    const fresh = { tier: 1, recentResults: [], totalAttempts: 0, lastPracticed: null, calibrationDone: false, lastTierChange: null, introSeen: true };
+    recordPracticeOnly(fresh);
+    if (classifySkill(speak, fresh, {}).bucket === 'nieuw') problems.push('Keuzeregel: zelf nagekeken blijft "nieuw"');
+  }
   return problems;
 }
 

@@ -147,6 +147,16 @@ function recordAnswer(skill, skillState, wasCorrect, ceiling = maxTier(skill), s
   return reason;
 }
 
+// A sum the child checked herself (Zeg het getal without listening, D26): practised, but her own
+// verdict says nothing about her level, so no result and no level change. Without this the record
+// was wrong (backup of 2026-12-02): the skill showed "lang niet geoefend" after every round, and on
+// an iPad that never listened it stayed "nieuw". Between iPads, mergeSkill keeps the level and
+// answers of a side that really answered over a side that only did this.
+function recordPracticeOnly(skillState) {
+  skillState.totalAttempts += 1;
+  skillState.lastPracticed = Date.now();
+}
+
 // Classifies a skill into a bucket, with a human-readable reason. Used both for
 // session selection and for the parent/debug view.
 function classifySkill(skill, skillState, allSkillStates) {

@@ -1585,7 +1585,8 @@ function concludeExercise(solved) {
   // Not for kleuters either (D26): listening to the question and saying the number take time.
   const slow = recordedCorrect && !session.kleuter && spentMs > SLOW_ANSWER_MS && currentExercise.prompt.length <= LONG_PROMPT_CHARS;
   // A sum the child checked herself (Zeg het getal without listening, D26) is practice only: her
-  // own verdict doesn't move her level.
+  // own verdict doesn't move her level. It still counts as practised (recordPracticeOnly).
+  if (currentExercise.selfChecked) recordPracticeOnly(skillState);
   const levelChange = currentExercise.selfChecked ? null : recordAnswer(skill, skillState, recordedCorrect, groepCeilingTier(skill, session.groep), slow, {
     calibrationTop: groepStartTier(skill, session.groep),
     solutionShown: !solved,

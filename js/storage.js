@@ -217,7 +217,14 @@ function mergeSkill(base, local, remote, hasBase) {
     const r = remote.totalAttempts || 0;
     return l === r ? later : (l > r ? local : remote);
   }
-  const merged = copyData(later);
+  // A side that only practised without results (self-checked, recordPracticeOnly) must not throw away
+  // real answers from the other side: the level and answers come from the side that has new ones.
+  const newAnswers = (side) => !base || side.tier !== base.tier || !sameData(side.recentResults, base.recentResults);
+  let source = later;
+  if (newAnswers(local) && !newAnswers(remote)) source = local;
+  else if (newAnswers(remote) && !newAnswers(local)) source = remote;
+  const merged = copyData(source);
+  merged.lastPracticed = Math.max(local.lastPracticed || 0, remote.lastPracticed || 0) || null;
   merged.totalAttempts = mergeCount(base && base.totalAttempts, local.totalAttempts, remote.totalAttempts, true);
   if (local.introSeen || remote.introSeen) merged.introSeen = true;
   return merged;
