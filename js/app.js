@@ -1455,15 +1455,21 @@ function onMicButton() {
   let rec;
   try {
     rec = new SpeechRecognizer();
-    rec.lang = 'nl-NL';
-    rec.interimResults = false;
-    rec.continuous = false;
-    rec.maxAlternatives = 5;
   } catch (e) {
+    // Seen on the old iPad (iOS 15): self-check without a word in the diagnostics line. Now the
+    // reason shows there and in the session log.
+    noteListen({ alternatives: [], why: `maken mislukt: ${e.message || e.name || 'fout'}` }, currentExercise);
     listenRefused = true;
+    renderDiagnostics();
     startSelfCheck();
     return;
   }
+  // Each setting on its own: an older iPad that refuses one (maxAlternatives, say) still listens,
+  // with that setting's default.
+  const settings = { lang: 'nl-NL', interimResults: false, continuous: false, maxAlternatives: 5 };
+  Object.keys(settings).forEach((key) => {
+    try { rec[key] = settings[key]; } catch (e) { /* keep the browser's default */ }
+  });
   const exercise = currentExercise;
   let settled = false;
   let timer = null;
