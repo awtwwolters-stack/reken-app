@@ -158,7 +158,8 @@ function init() {
   el('switch-profile-button').addEventListener('click', showProfiles);
   el('summary-switch-button').addEventListener('click', showProfiles);
   el('soon-back-button').addEventListener('click', showProfiles);
-  el('open-setup-button').addEventListener('click', () => showSetup(null));
+  el('open-setup-button').addEventListener('click', onSetupButtonClick);
+  optionalFeature(setupParentHold);
   el('setup-back-button').addEventListener('click', showProfiles);
   el('profile-form').addEventListener('submit', onProfileFormSubmit);
   const signInOrRetry = () => {
@@ -322,6 +323,7 @@ function showProfiles() {
     container.appendChild(button);
   });
   el('no-profiles').classList.toggle('hidden', profiles.length > 0);
+  el('setup-hold-hint').classList.add('hidden');
   renderFetchChildren();
   showScreen('profiles');
 }
@@ -594,6 +596,47 @@ function showStory(chapter) {
 function speakStory() {
   if (!('speechSynthesis' in window) || !activeProfile()) return;
   speakText(`${STORY[storyChapter].title}. ${chapterText(storyChapter, activeProfile().name)}`);
+}
+
+// "Kinderen toevoegen of wijzigen" is for the parent (D28): it opens after holding the button
+// 3 seconds, so a child can't change their own groep. A short tap says how. On an iPad without
+// children yet, or where the hold can't be set up, a tap opens it, so the parent is never locked out.
+const SETUP_HOLD_MS = 3000;
+let setupHoldReady = false;
+
+function onSetupButtonClick() {
+  if (setupHoldReady && listProfiles(appState).length) return; // the hold opens it
+  el('setup-hold-hint').classList.add('hidden');
+  showSetup(null);
+}
+
+function setupParentHold() {
+  if (!window.PointerEvent) return;
+  const button = el('open-setup-button');
+  const hint = el('setup-hold-hint');
+  let timer = null;
+  const stopHold = () => {
+    clearTimeout(timer);
+    timer = null;
+    button.classList.remove('holding');
+  };
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || !listProfiles(appState).length) return;
+    stopHold();
+    // Starting the fill on the next frame lets the transition run from empty.
+    requestAnimationFrame(() => { if (timer) button.classList.add('holding'); });
+    timer = setTimeout(() => {
+      stopHold();
+      hint.classList.add('hidden');
+      showSetup(null);
+    }, SETUP_HOLD_MS);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((type) => button.addEventListener(type, () => {
+    if (timer) hint.classList.remove('hidden'); // let go too soon
+    stopHold();
+  }));
+  button.addEventListener('contextmenu', (e) => e.preventDefault()); // no long-press menu
+  setupHoldReady = true;
 }
 
 // Parent setup: add or edit a child. The parent picks the groep for this school year; it moves up
