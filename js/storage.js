@@ -259,7 +259,8 @@ function mergeTempo(base, local, remote, hasBase) {
 // each where the side that moved it put it; what either side bought since is all kept, so an item
 // bought on two iPads is there twice (and paid twice). Clashing tiles are sorted out by
 // parkLayout(), which puts a second item on a tile on the first free one. Land (D29) is only ever
-// added too: every piece either side bought is kept, like the items.
+// added too: every piece either side bought is kept, like the items. The island (D30) is combined
+// the same way; it opened at the lower of the two iPads' startStars.
 function mergePark(base, local, remote, hasBase) {
   if (!local || !remote) return local || remote;
   if (hasBase && sameData(local, base)) return remote;
@@ -273,8 +274,9 @@ function mergePark(base, local, remote, hasBase) {
     // No common start: the fullest park, with the most land either side bought.
     const fullest = localItems.length > remoteItems.length ? local : remote;
     const other = fullest === local ? remote : local;
-    if ((other.land || []).length <= (fullest.land || []).length) return fullest;
-    return Object.assign({}, fullest, { land: other.land });
+    const merged = Object.assign({}, fullest);
+    if ((other.land || []).length > (fullest.land || []).length) merged.land = other.land;
+    return withEarliestStart(merged, local, remote);
   }
   const items = baseItems.map((item, i) => Object.assign({}, remoteItems[i], {
     tile: pickChanged(item.tile, localItems[i].tile, remoteItems[i].tile, true)
@@ -291,6 +293,12 @@ function mergePark(base, local, remote, hasBase) {
     const since = (land) => (land || []).slice(baseLand.length);
     merged.land = baseLand.concat(since(remote.land), since(local.land));
   }
+  return withEarliestStart(merged, local, remote);
+}
+
+function withEarliestStart(merged, local, remote) {
+  const starts = [local.startStars, remote.startStars].filter(Number.isFinite);
+  if (starts.length) merged.startStars = Math.min(...starts);
   return merged;
 }
 
@@ -322,7 +330,7 @@ function mergeProfile(base, local, remote) {
       });
     } else if (key === 'practiceDays') value = [...new Set([...(l || []), ...(r || [])])].sort();
     else if (key === 'tempo') value = mergeTempo(b.tempo, l, r, hasBase);
-    else if (key === 'park') value = mergePark(b.park, l, r, hasBase);
+    else if (key === 'park' || key === 'island') value = mergePark(b[key], l, r, hasBase);
     else value = pickChanged(b[key], l, r, hasBase);
     if (value !== undefined) merged[key] = copyData(value);
   });

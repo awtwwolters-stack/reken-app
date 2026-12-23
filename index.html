@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nl" data-version="2026-12-23.47">
+<html lang="nl" data-version="2026-12-23.48">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" href="icons/favicon.png">
   <meta name="apple-mobile-web-app-title" content="Rekenen">
   <meta name="theme-color" content="#2f9e83">
-  <link rel="stylesheet" href="style.css?v=2026-12-23.47">
+  <link rel="stylesheet" href="style.css?v=2026-12-23.48">
 </head>
 <body>
   <main class="card">
@@ -58,6 +58,8 @@
     <section id="screen-park" class="screen hidden">
       <h1 id="park-title"></h1>
       <p id="park-wallet" class="star-total"></p>
+      <!-- Park and island (season 2, js/island.js): one button per area the child has. -->
+      <div id="area-switch" class="area-switch hidden"></div>
       <button id="story-button" class="story-button" type="button"></button>
       <div id="park-grid" class="park-grid"></div>
       <p id="park-message" class="park-message"></p>
@@ -65,7 +67,7 @@
         <div class="goal-bar"><div id="park-goal-fill" class="goal-fill"></div></div>
         <p id="park-goal-text" class="goal-text"></p>
       </div>
-      <h2 class="shop-title">Winkeltje van opa Peter en oma Elly</h2>
+      <h2 id="shop-title" class="shop-title">Winkeltje van opa Peter en oma Elly</h2>
       <p id="shop-status" class="shop-status"></p>
       <div id="shop-items" class="shop-items"></div>
       <button id="park-back-button" class="big-button" type="button">Terug</button>
@@ -287,33 +289,34 @@
     })();
   </script>
 
-  <script src="js/utils.js?v=2026-12-23.47"></script>
-  <script src="js/storage.js?v=2026-12-23.47"></script>
-  <script src="js/profiles.js?v=2026-12-23.47"></script>
-  <script src="js/motivation.js?v=2026-12-23.47"></script>
-  <script src="js/park.js?v=2026-12-23.47"></script>
-  <script src="js/mastery.js?v=2026-12-23.47"></script>
-  <script src="js/tempo.js?v=2026-12-23.47"></script>
-  <script src="js/hints.js?v=2026-12-23.47"></script>
-  <script src="curriculum/group-6.js?v=2026-12-23.47"></script>
-  <script src="curriculum/group-3.js?v=2026-12-23.47"></script>
-  <script src="curriculum/group-2.js?v=2026-12-23.47"></script>
-  <script src="curriculum/klok.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/optellen.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/aftrekken.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/tafel.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/nullen.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/vermenigvuldigen_groot.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/delen_zonder_rest.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/delen_met_rest.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/getalbegrip.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/verhaalsom.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/breuken.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/aanvankelijk.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/kleuter.js?v=2026-12-23.47"></script>
-  <script src="js/exercises/klok.js?v=2026-12-23.47"></script>
-  <script src="js/app.js?v=2026-12-23.47"></script>
-  <script src="js/cloud-config.js?v=2026-12-23.47"></script>
-  <script type="module" src="js/cloud.js?v=2026-12-23.47"></script>
+  <script src="js/utils.js?v=2026-12-23.48"></script>
+  <script src="js/storage.js?v=2026-12-23.48"></script>
+  <script src="js/profiles.js?v=2026-12-23.48"></script>
+  <script src="js/motivation.js?v=2026-12-23.48"></script>
+  <script src="js/park.js?v=2026-12-23.48"></script>
+  <script src="js/island.js?v=2026-12-23.48"></script>
+  <script src="js/mastery.js?v=2026-12-23.48"></script>
+  <script src="js/tempo.js?v=2026-12-23.48"></script>
+  <script src="js/hints.js?v=2026-12-23.48"></script>
+  <script src="curriculum/group-6.js?v=2026-12-23.48"></script>
+  <script src="curriculum/group-3.js?v=2026-12-23.48"></script>
+  <script src="curriculum/group-2.js?v=2026-12-23.48"></script>
+  <script src="curriculum/klok.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/optellen.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/aftrekken.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/tafel.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/nullen.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/vermenigvuldigen_groot.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/delen_zonder_rest.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/delen_met_rest.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/getalbegrip.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/verhaalsom.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/breuken.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/aanvankelijk.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/kleuter.js?v=2026-12-23.48"></script>
+  <script src="js/exercises/klok.js?v=2026-12-23.48"></script>
+  <script src="js/app.js?v=2026-12-23.48"></script>
+  <script src="js/cloud-config.js?v=2026-12-23.48"></script>
+  <script type="module" src="js/cloud.js?v=2026-12-23.48"></script>
 </body>
 </html>

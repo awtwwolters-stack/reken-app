@@ -14,7 +14,7 @@ A playful, adaptive Dutch maths practice app for one family's own children (groe
 - Never put children's names, birth dates or pasted backups in the repository, commits or `BACKLOG.md`. Write "the groep-6 child".
 - Backups pasted in chat are read only, never saved to the project.
 - Exception the parent allowed: the grandparents' story names in `js/park.js` (Opa Kip, Opa Haan, opa Peter, oma Elly).
-- Cloud data holds only first name, groep, stars, results and the child's park (what was bought, where it stands, chapters read). Access is limited by `firestore.rules`.
+- Cloud data holds only first name, groep, stars, results and the child's park and island (what was bought, where it stands, chapters read). Access is limited by `firestore.rules`.
 
 ## How the app is built
 - Plain HTML/CSS/JS with global scripts, no build step, hosted on GitHub Pages. `js/cloud.js` is the one ES module (Firebase from Google's CDN).
@@ -22,7 +22,7 @@ A playful, adaptive Dutch maths practice app for one family's own children (groe
 - **Level rules** (see `js/mastery.js`): a new skill starts one level below the groep estimate; a child climbs at most one groep above their own; a slow right answer doesn't count towards moving up. Confidence before climbing (D15): the quick start (3 right in a row) stops at the own-groep level, a needed worked solution lowers the level by one, and a session opens with two sums the child does well. A mastered skill comes up once per session (D16); a struggling or unseen skill opens with a worked example (D17).
 - **Levels are stored by number:** inserting a level in a skill's `tiers` silently shifts every child above it one step. Only do it with a migration or when no child is above it.
 - **Sessions:** 8 minutes, 5 for groep 3, 10 sums for groep 2 (`js/profiles.js`).
-- **Kleuters (groep 2, D26):** a sum with `answerMode` ('choices' or 'speak') has no answer box: cards or 🎤 instead, and everything is said aloud (`autoSpeak()` in `js/app.js`). Generators in `js/exercises/kleuter.js`. Next to the session: Mijn park (`js/park.js`, D18) and the Tempo-ronde (D19).
+- **Kleuters (groep 2, D26):** a sum with `answerMode` ('choices' or 'speak') has no answer box: cards or 🎤 instead, and everything is said aloud (`autoSpeak()` in `js/app.js`). Generators in `js/exercises/kleuter.js`. Next to the session: Mijn park (`js/park.js`, D18; the island, season 2, in `js/island.js`, D30) and the Tempo-ronde (D19).
 - **Offline-first:** localStorage is the working copy; `js/cloud.js` syncs changed children and sessions.
 
 ## Rules learned the hard way

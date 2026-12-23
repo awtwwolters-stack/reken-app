@@ -317,6 +317,100 @@ function parkProblems(today = new Date()) {
   return problems;
 }
 
+// The island (js/island.js, season 2, D30): its data and story, when it opens, the pace of its
+// animals, buying on it, and combining two iPads' islands.
+function islandProblems(today = new Date()) {
+  const problems = [];
+  const fail = (text) => problems.push(`Eiland: ${text}`);
+  const ids = new Set(PARK_ITEMS.map((item) => item.id).concat(AREAS.map((area) => area.land.id)));
+  ISLAND_ITEMS.forEach((item) => {
+    if (ids.has(item.id)) fail(`"${item.id}" staat al in een winkel`);
+    ids.add(item.id);
+    if (!(Number.isInteger(item.price) && item.price > 0)) fail(`${item.name} heeft geen goede prijs (${item.price})`);
+    if (!(Number.isInteger(item.chapter) && item.chapter >= 0 && item.chapter < ISLAND_STORY.length)) fail(`${item.name} hoort bij geen bestaand hoofdstuk`);
+    if (!item.emoji || !item.name) fail(`"${item.id}" mist een plaatje of naam`);
+  });
+  if (ISLAND_STORY.length !== ISLAND_ANIMALS.length + 1) fail(`${ISLAND_STORY.length} hoofdstukken voor ${ISLAND_ANIMALS.length} dieren`);
+  if (ISLAND_WORD_ORDER.length !== ISLAND_WORD.length || new Set(ISLAND_WORD_ORDER).size !== ISLAND_WORD.length
+    || ISLAND_WORD_ORDER.some((i) => !(i >= 0 && i < ISLAND_WORD.length))) fail('de letters van het geheime woord kloppen niet');
+  ISLAND_STORY.forEach((chapter, i) => {
+    const text = chapter.title && chapter.text ? chapterText(i, 'Sam', ISLAND_AREA) : '';
+    const speech = text ? chapterText(i, 'Sam', ISLAND_AREA, true) : '';
+    if (!text) fail(`hoofdstuk ${i + 1} mist een titel of tekst`);
+    else if (/[{}_]|\b(undefined|null|NaN)\b/.test(speech) || /[{}]|\b(undefined|null|NaN)\b/.test(text)) fail(`hoofdstuk ${i + 1} bevat een fout`);
+    const animal = i > 0 ? ISLAND_ANIMALS[i - 1].name.split(' ').pop() : null;
+    if (animal && !text.includes(animal)) fail(`hoofdstuk ${i + 1} noemt ${animal} niet`);
+    // Chapters 1-11 each show one more letter of the word.
+    if (i >= 1 && i <= ISLAND_WORD.length) {
+      const shown = islandWord(i, false).replace(/[_\u00a0]/g, '').length;
+      if (shown !== i || !text.includes(islandWord(i, false))) fail(`hoofdstuk ${i + 1} toont ${shown} letters in plaats van ${i}`);
+    }
+  });
+
+  // It opens at 2000 ★, once, and counts from the stars of that moment.
+  const young = { stars: SEASON_2_FROM - 500, practiceDays: [dateKey(today)] };
+  if (ensureIsland(young) || areaOpened(young, ISLAND_AREA)) fail('het eiland opent voor 2000 ★');
+  if (buyRefusal(young, 'schelp', today) !== 'locked') fail('eilandspullen zijn te koop zonder eiland');
+  if (allUnreadChapters(young) !== unreadChapters(young)) fail('een kind zonder eiland heeft ongelezen eilandhoofdstukken');
+  const crossing = { stars: SEASON_2_FROM - 10 };
+  crossing.stars += 20;
+  if (!ensureIsland(crossing) || chaptersUnlocked(crossing, ISLAND_AREA) !== 1) fail('het eiland opent niet bij 2000 ★');
+  if (ensureIsland(crossing)) fail('het eiland opent twee keer');
+  const far = { stars: 2600 };
+  ensureIsland(far);
+  if (chaptersUnlocked(far, ISLAND_AREA) !== 1) fail('een kind ver boven 2000 ★ krijgt meer dan hoofdstuk 1');
+  far.stars = 2600 + ISLAND_STEP - 1;
+  if (animalsInPark(far, ISLAND_AREA) !== 0) fail('het eerste eilanddier komt te vroeg');
+  far.stars = 2600 + ISLAND_STEP;
+  if (animalsInPark(far, ISLAND_AREA) !== 1 || islandAnimalsBetween(far, far.stars - 1).length !== 1) fail(`het eerste eilanddier komt niet na ${ISLAND_STEP} ★`);
+  const goal = nextAnimalGoal(far);
+  if (!goal || goal.area !== ISLAND_AREA || goal.next !== 2600 + 2 * ISLAND_STEP) fail('het doel voor het volgende eilanddier klopt niet');
+  far.stars = 2600 + ISLAND_STEP * (ISLAND_ANIMALS.length + 5);
+  if (chaptersUnlocked(far, ISLAND_AREA) !== ISLAND_STORY.length || nextAnimalGoal(far) !== null) fail('het laatste hoofdstuk komt niet, of er komt er een te veel');
+
+  // Buying on the island until it is full, then a stuk strand; the spaarpot counts both areas.
+  const rich = { stars: 9000, practiceDays: [dateKey(today)],
+    park: { items: [{ id: 'tulp', price: 3, tile: 20 }], animalTiles: {}, storyRead: 0, saveFor: null } };
+  ensureIsland(rich);
+  let refusal = null;
+  for (let i = 0; i < 200 && !refusal; i++) {
+    refusal = buyRefusal(rich, 'schelp', today);
+    if (!refusal && buyItem(rich, 'schelp', today) === null) refusal = 'buyItem weigerde';
+  }
+  const islandItems = areaOf(rich, ISLAND_AREA).items.length;
+  if (refusal !== 'full' || islandItems !== maxParkItems(rich, ISLAND_AREA)) fail(`kopen stopte met "${refusal}" na ${islandItems} schelpen`);
+  if (parkOf(rich).items.length !== 1) fail('kopen op het eiland verandert het park');
+  if (walletStars(rich) !== 9000 - 3 - islandItems * 3) fail('de spaarpot telt het park en het eiland niet samen');
+  if (!shopItems(rich, ISLAND_AREA).some((item) => item.id === ISLAND_LAND.id)) fail('een vol eiland verkoopt geen strand');
+  if (shopItems(rich, PARK_AREA).some((item) => item.id === ISLAND_LAND.id)) fail('het park verkoopt eilandstrand');
+  if (buyItem(rich, ISLAND_LAND.id, today) === null || (areaOf(rich, ISLAND_AREA).land || []).length !== 1
+    || (parkOf(rich).land || []).length !== 0) fail('een stuk strand komt niet op het eiland');
+  if (buyRefusal(rich, 'schelp', today) !== null) fail('na een stuk strand kan er nog steeds niets bij');
+  const tiles = parkLayout(rich, ISLAND_AREA);
+  if (tiles.filter(Boolean).length !== islandItems) fail('op het eiland heeft niet alles een plek');
+  if (!moveInPark(rich, 0, tiles.length - 1, ISLAND_AREA) || parkLayout(rich, ISLAND_AREA)[tiles.length - 1] === null) fail('verplaatsen op het eiland werkt niet');
+  setSaveFor(rich, 'achtbaan');
+  if (saveForItem(rich)) fail('een spaardoel uit een later eilandhoofdstuk telt al');
+  setSaveFor(rich, 'parasol');
+  if (!saveForItem(rich) || saveForItem(rich).id !== 'parasol') fail('een spaardoel op het eiland werkt niet');
+
+  // Two iPads: what each bought on the island is kept, and it opened at the lowest start.
+  const base = { stars: 2700, island: { items: [], animalTiles: {}, storyRead: 1, land: [], startStars: 2600 } };
+  const a = copyData(base);
+  a.island.items.push({ id: 'schelp', price: 3, tile: 4 });
+  const b = copyData(base);
+  b.island.land.push(50);
+  b.island.storyRead = 2;
+  const m = mergeProfile(base, a, b);
+  if (!m.island || m.island.items.length !== 1 || (m.island.land || []).join() !== '50' || m.island.storyRead !== 2) fail('samenvoegen verliest iets van het eiland');
+  const before = { stars: 2650 };
+  const here = Object.assign(copyData(before), { island: { items: [{ id: 'kokosnoot', price: 4, tile: 0 }], animalTiles: {}, storyRead: 1, land: [], startStars: 2650 } });
+  const there = Object.assign(copyData(before), { island: { items: [], animalTiles: {}, storyRead: 0, land: [], startStars: 2600 } });
+  const both = mergeProfile(before, here, there);
+  if (!both.island || both.island.startStars !== 2600 || both.island.items.length !== 1) fail('twee iPads die het eiland openden, voegen niet goed samen');
+  return problems;
+}
+
 // Combining two iPads' copies of a child and the one-time repairs (js/storage.js, BACKLOG D20), on
 // a made-up child. The first case is what happened in October 2026: one iPad was signed out, and
 // the child practised on both.
@@ -692,7 +786,7 @@ function deviceReport() {
 
 // Returns { skills, levels, sums, problems: ['Tafel van 6 niveau 2: ...'], device: [...] }.
 function runSelfTest() {
-  const problems = timeWordsProblems().concat(parkProblems(), tempoProblems(), syncProblems(), extraTafelProblems(), minusProblems(),
+  const problems = timeWordsProblems().concat(parkProblems(), islandProblems(), tempoProblems(), syncProblems(), extraTafelProblems(), minusProblems(),
     nullenProblems(), splitsenProblems(), klokTipProblems(), masteryRuleProblems(), themeProblems(), kleuterProblems());
   let levels = 0;
   let sums = 0;

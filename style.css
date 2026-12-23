@@ -184,6 +184,17 @@ h3 { font-size: 1.1rem; color: var(--primary-dark); margin-bottom: 8px; }
 }
 .park-tile.animal { background: #a6d696; }
 .park-tile.selected { outline: 4px solid #e0a800; outline-offset: -4px; background: #fff6e0; }
+/* The island (js/island.js): sand instead of grass, and the buttons to switch areas. */
+.park-grid.island { background: #f6e7b4; border-color: #e2c66f; }
+.park-grid.island .park-tile { background: #f1d98f; }
+.park-grid.island .park-tile.animal { background: #e9c96d; }
+.park-grid.island .park-tile.selected { background: #fff6e0; }
+.area-switch { display: flex; gap: 8px; margin: 0 0 12px; }
+.area-switch button {
+  flex: 1; padding: 10px 8px; font-size: 1.05rem; font-weight: 600; cursor: pointer;
+  border: 2px solid var(--border); border-radius: 14px; background: #fff; color: var(--text);
+}
+.area-switch button.selected { border-color: var(--primary); background: var(--correct-bg); color: var(--primary-dark); }
 .park-message { margin: 8px 0 4px; font-size: 0.95rem; color: var(--primary-dark); min-height: 1.2em; }
 .shop-title { margin: 20px 0 4px; font-size: 1.25rem; }
 .shop-status { margin: 0 0 10px; font-weight: 600; color: #8a6500; }

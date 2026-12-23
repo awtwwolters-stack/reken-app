@@ -135,29 +135,72 @@ const STORY = [
   }
 ];
 
+// Season 1 as an area. js/island.js adds the island (season 2, D30). Every grid function below takes
+// an area, the park when none is given; item ids are unique over all areas, so an id alone says
+// where a bought thing goes.
+const PARK_AREA = {
+  key: 'park', // where the area is stored on the profile
+  title: 'Het park van', // + the child's name
+  switchLabel: '\u{1F3DE}\uFE0F Mijn park', // 🏞️ the button that shows this area
+  backLabel: 'Naar mijn park',
+  gridClass: '',
+  inName: 'in je park', // "staat in je park"
+  yourName: 'je park', // "je park is vol"
+  shopName: 'Winkeltje van opa Peter en oma Elly',
+  storyEmoji: '\u{1F4DC}', // 📜 chapter 0
+  animals: COLLECTION,
+  story: STORY,
+  items: PARK_ITEMS,
+  land: LAND,
+  opened: () => true,
+  animalCount: (profile) => unlockedCharacters(profile.stars || 0).length
+};
+const AREAS = [PARK_AREA];
+
 function emptyPark() {
   return { items: [], animalTiles: {}, storyRead: 0, saveFor: null };
 }
 
-// Read-only view of a child's park (a child who never opened it has none stored yet).
-function parkOf(profile) {
-  return Object.assign(emptyPark(), (profile && profile.park) || {});
+// Read-only view of a child's area (a child who never opened it has none stored yet).
+function areaOf(profile, area = PARK_AREA) {
+  return Object.assign(emptyPark(), (profile && profile[area.key]) || {});
 }
 
-// The park as stored, created on the first write.
+function parkOf(profile) {
+  return areaOf(profile, PARK_AREA);
+}
+
+// The area as stored, created on the first write.
+function ensureArea(profile, area = PARK_AREA) {
+  profile[area.key] = Object.assign(emptyPark(), profile[area.key] || {});
+  return profile[area.key];
+}
+
 function ensurePark(profile) {
-  profile.park = Object.assign(emptyPark(), profile.park || {});
-  return profile.park;
+  return ensureArea(profile, PARK_AREA);
+}
+
+function isLand(id) {
+  return AREAS.some((area) => area.land.id === id);
+}
+
+// The area an item (or its land) belongs to, or null.
+function itemArea(id) {
+  return AREAS.find((area) => area.land.id === id || area.items.some((item) => item.id === id)) || null;
 }
 
 function parkItem(id) {
-  return PARK_ITEMS.find((item) => item.id === id) || null;
+  const area = itemArea(id);
+  return (area && area.items.find((item) => item.id === id)) || null;
 }
 
+// Everything bought, in every area, with land.
 function spentStars(profile) {
-  const park = parkOf(profile);
-  return park.items.reduce((n, item) => n + (item.price || 0), 0)
-    + (park.land || []).reduce((n, price) => n + (price || 0), 0);
+  return AREAS.reduce((n, area) => {
+    const place = areaOf(profile, area);
+    return n + place.items.reduce((m, item) => m + (item.price || 0), 0)
+      + (place.land || []).reduce((m, price) => m + (price || 0), 0);
+  }, 0);
 }
 
 // The spaarpot: earned minus spent.
@@ -165,65 +208,79 @@ function walletStars(profile) {
   return (profile.stars || 0) - spentStars(profile);
 }
 
-function animalsInPark(profile) {
-  return unlockedCharacters(profile.stars || 0).length;
+function areaOpened(profile, area = PARK_AREA) {
+  return area.opened(profile);
 }
 
-function chaptersUnlocked(profile) {
-  return Math.min(STORY.length, 1 + animalsInPark(profile));
+function animalsInPark(profile, area = PARK_AREA) {
+  return areaOpened(profile, area) ? area.animalCount(profile) : 0;
 }
 
-function unreadChapters(profile) {
-  return Math.max(0, chaptersUnlocked(profile) - (parkOf(profile).storyRead || 0));
+function chaptersUnlocked(profile, area = PARK_AREA) {
+  return areaOpened(profile, area) ? Math.min(area.story.length, 1 + animalsInPark(profile, area)) : 0;
 }
 
-function markChapterRead(profile, chapter) {
-  const park = ensurePark(profile);
-  park.storyRead = Math.max(park.storyRead || 0, chapter + 1);
+function unreadChapters(profile, area = PARK_AREA) {
+  return Math.max(0, chaptersUnlocked(profile, area) - (areaOf(profile, area).storyRead || 0));
 }
 
-function chapterText(chapter, name) {
-  return STORY[chapter].text.replace(/\{naam\}/g, name || 'je');
+// New chapters in all areas together (the "Nieuw hoofdstuk!" badge).
+function allUnreadChapters(profile) {
+  return AREAS.reduce((n, area) => n + unreadChapters(profile, area), 0);
 }
 
-function landRows(profile) {
-  return (parkOf(profile).land || []).length;
+function markChapterRead(profile, chapter, area = PARK_AREA) {
+  const place = ensureArea(profile, area);
+  place.storyRead = Math.max(place.storyRead || 0, chapter + 1);
 }
 
-function parkRows(profile) {
-  return Math.min(PARK_MAX_ROWS, PARK_START_ROWS + animalsInPark(profile)) + landRows(profile);
+// The chapter's text with the child's name; an area can fill in more (the island's secret word).
+// `forSpeech`: the version the 🔊 button reads aloud.
+function chapterText(chapter, name, area = PARK_AREA, forSpeech = false) {
+  const text = area.story[chapter].text.replace(/\{naam\}/g, name || 'je');
+  return area.fillText ? area.fillText(text, chapter, forSpeech) : text;
 }
 
-function parkTileCount(profile) {
-  return parkRows(profile) * PARK_COLUMNS;
+function landRows(profile, area = PARK_AREA) {
+  return (areaOf(profile, area).land || []).length;
+}
+
+function parkRows(profile, area = PARK_AREA) {
+  return Math.min(PARK_MAX_ROWS, PARK_START_ROWS + animalsInPark(profile, area)) + landRows(profile, area);
+}
+
+function parkTileCount(profile, area = PARK_AREA) {
+  return parkRows(profile, area) * PARK_COLUMNS;
 }
 
 // Room for things you buy: what is free now, and never so much that an animal still to come would
-// find the full-grown park without a place.
-function maxParkItems(profile) {
-  return Math.min(parkTileCount(profile) - animalsInPark(profile),
-    (PARK_MAX_ROWS + landRows(profile)) * PARK_COLUMNS - COLLECTION.length);
+// find the full-grown area without a place.
+function maxParkItems(profile, area = PARK_AREA) {
+  return Math.min(parkTileCount(profile, area) - animalsInPark(profile, area),
+    (PARK_MAX_ROWS + landRows(profile, area)) * PARK_COLUMNS - area.animals.length);
 }
 
-function landPrice(profile) {
-  return LAND_FIRST_PRICE + LAND_PRICE_STEP * landRows(profile);
+function landPrice(profile, area = PARK_AREA) {
+  return LAND_FIRST_PRICE + LAND_PRICE_STEP * landRows(profile, area);
 }
 
 // Land is for sale once less than a row is free.
-function landOffered(profile) {
-  return maxParkItems(profile) - parkOf(profile).items.length < PARK_COLUMNS;
+function landOffered(profile, area = PARK_AREA) {
+  return areaOpened(profile, area) && maxParkItems(profile, area) - areaOf(profile, area).items.length < PARK_COLUMNS;
 }
 
 // A shop item with this child's price: land costs more with every piece bought.
 function shopItem(profile, id) {
-  if (id === LAND.id) return Object.assign({ price: landPrice(profile) }, LAND);
+  const area = itemArea(id);
+  if (!area) return null;
+  if (area.land.id === id) return Object.assign({ price: landPrice(profile, area), chapter: 0 }, area.land);
   return parkItem(id);
 }
 
-function shopItems(profile) {
-  const chapters = chaptersUnlocked(profile);
-  const items = PARK_ITEMS.filter((item) => item.chapter < chapters);
-  return landOffered(profile) ? [shopItem(profile, LAND.id)].concat(items) : items;
+function shopItems(profile, area = PARK_AREA) {
+  const chapters = chaptersUnlocked(profile, area);
+  const items = area.items.filter((item) => item.chapter < chapters);
+  return landOffered(profile, area) ? [shopItem(profile, area.land.id)].concat(items) : items;
 }
 
 // Buying happens after practising: on a day this child finished a session (on any iPad).
@@ -231,26 +288,28 @@ function shopOpenToday(profile, today = new Date()) {
   return (profile.practiceDays || []).includes(dateKey(today));
 }
 
-// Why this item can't be bought now, or null: 'locked' (later chapter), 'closed' (not practised
-// today), 'tooExpensive', 'full' (land is never refused for that: it makes room).
+// Why this item can't be bought now, or null: 'locked' (later chapter, or an area not reached yet),
+// 'closed' (not practised today), 'tooExpensive', 'full' (land is never refused for that: it makes
+// room).
 function buyRefusal(profile, itemId, today = new Date()) {
   const item = shopItem(profile, itemId);
-  if (!item || item.chapter >= chaptersUnlocked(profile)) return 'locked';
+  const area = itemArea(itemId);
+  if (!item || item.chapter >= chaptersUnlocked(profile, area)) return 'locked';
   if (!shopOpenToday(profile, today)) return 'closed';
   if (walletStars(profile) < item.price) return 'tooExpensive';
-  if (itemId !== LAND.id && parkOf(profile).items.length >= maxParkItems(profile)) return 'full';
+  if (!isLand(itemId) && areaOf(profile, area).items.length >= maxParkItems(profile, area)) return 'full';
   return null;
 }
 
 // What stands on each tile: null, { kind: 'animal', index } or { kind: 'item', index } (index into
-// COLLECTION or park.items). Stored tiles are kept; anything without a valid, free tile (a new
-// animal, or a clash after a sync) gets the first free tile, animals first.
-function parkLayout(profile) {
-  const park = parkOf(profile);
-  const tiles = new Array(parkTileCount(profile)).fill(null);
+// the area's animals or its items). Stored tiles are kept; anything without a valid, free tile (a
+// new animal, or a clash after a sync) gets the first free tile, animals first.
+function parkLayout(profile, area = PARK_AREA) {
+  const place = areaOf(profile, area);
+  const tiles = new Array(parkTileCount(profile, area)).fill(null);
   const pieces = [];
-  for (let i = 0; i < animalsInPark(profile); i++) pieces.push({ kind: 'animal', index: i, tile: park.animalTiles[i] });
-  park.items.forEach((item, i) => pieces.push({ kind: 'item', index: i, tile: item.tile }));
+  for (let i = 0; i < animalsInPark(profile, area); i++) pieces.push({ kind: 'animal', index: i, tile: place.animalTiles[i] });
+  place.items.forEach((item, i) => pieces.push({ kind: 'item', index: i, tile: item.tile }));
   const homeless = [];
   pieces.forEach((piece) => {
     const t = piece.tile;
@@ -265,54 +324,80 @@ function parkLayout(profile) {
 }
 
 // Stores where everything stands, so it stays put on every iPad.
-function saveParkLayout(profile, tiles) {
-  const park = ensurePark(profile);
-  park.animalTiles = {};
+function saveParkLayout(profile, tiles, area = PARK_AREA) {
+  const place = ensureArea(profile, area);
+  place.animalTiles = {};
   tiles.forEach((piece, tile) => {
     if (!piece) return;
-    if (piece.kind === 'animal') park.animalTiles[piece.index] = tile;
-    else park.items[piece.index].tile = tile;
+    if (piece.kind === 'animal') place.animalTiles[piece.index] = tile;
+    else place.items[piece.index].tile = tile;
   });
 }
 
-// Buys an item and puts it on the first free tile. Returns that tile, or null when refused. Land
-// adds a row at the bottom; it returns that row's first tile.
+// Buys an item and puts it on the first free tile of its area. Returns that tile, or null when
+// refused. Land adds a row at the bottom; it returns that row's first tile.
 function buyItem(profile, itemId, today = new Date()) {
   if (buyRefusal(profile, itemId, today)) return null;
-  if (itemId === LAND.id) {
-    const park = ensurePark(profile);
-    park.land = (park.land || []).concat(landPrice(profile));
-    if (park.saveFor === LAND.id) park.saveFor = null;
-    return parkTileCount(profile) - PARK_COLUMNS;
+  const area = itemArea(itemId);
+  const park = ensurePark(profile); // the spaardoel lives here, for every area
+  if (isLand(itemId)) {
+    const place = ensureArea(profile, area);
+    place.land = (place.land || []).concat(landPrice(profile, area));
+    if (park.saveFor === itemId) park.saveFor = null;
+    return parkTileCount(profile, area) - PARK_COLUMNS;
   }
   const item = parkItem(itemId);
-  const tiles = parkLayout(profile);
+  const tiles = parkLayout(profile, area);
   const tile = tiles.indexOf(null);
   if (tile < 0) return null;
-  const park = ensurePark(profile);
-  park.items.push({ id: item.id, price: item.price, tile });
-  tiles[tile] = { kind: 'item', index: park.items.length - 1 };
-  saveParkLayout(profile, tiles);
+  const place = ensureArea(profile, area);
+  place.items.push({ id: item.id, price: item.price, tile });
+  tiles[tile] = { kind: 'item', index: place.items.length - 1 };
+  saveParkLayout(profile, tiles, area);
   if (park.saveFor === item.id) park.saveFor = null;
   return tile;
 }
 
 // Moves what stands on one tile to another; whatever stood there swaps places.
-function moveInPark(profile, fromTile, toTile) {
-  const tiles = parkLayout(profile);
+function moveInPark(profile, fromTile, toTile, area = PARK_AREA) {
+  const tiles = parkLayout(profile, area);
   if (!tiles[fromTile] || toTile < 0 || toTile >= tiles.length || fromTile === toTile) return false;
   [tiles[fromTile], tiles[toTile]] = [tiles[toTile], tiles[fromTile]];
-  saveParkLayout(profile, tiles);
+  saveParkLayout(profile, tiles, area);
   return true;
 }
 
+// One spaardoel for every area.
 function setSaveFor(profile, itemId) {
   ensurePark(profile).saveFor = itemId;
 }
 
-// The item the child saves for, while it is in the shop (land at its current price).
+// The item the child saves for, while it is in its shop (land at its current price).
 function saveForItem(profile) {
-  const item = shopItem(profile, parkOf(profile).saveFor);
-  if (item && item.id === LAND.id && !landOffered(profile)) return null; // room again: no land in the shop
-  return item && item.chapter < chaptersUnlocked(profile) ? item : null;
+  const id = parkOf(profile).saveFor;
+  const item = shopItem(profile, id);
+  if (!item) return null;
+  const area = itemArea(id);
+  if (isLand(id) && !landOffered(profile, area)) return null; // room again: no land in the shop
+  return item.chapter < chaptersUnlocked(profile, area) ? item : null;
+}
+
+// Where the next animal comes: { area, previous, next, progress 0..1 }, or null when every animal
+// has come. Season 1 counts milestones (motivation.js); an area after it counts its own steps.
+function nextAnimalGoal(profile) {
+  const stars = profile.stars || 0;
+  for (const area of AREAS) {
+    if (!areaOpened(profile, area)) continue;
+    if (area === PARK_AREA) {
+      const goal = starGoal(stars);
+      if (goal.next) return Object.assign({ area }, goal);
+    } else if (area.nextAnimalAt) {
+      const next = area.nextAnimalAt(profile);
+      if (next !== null) {
+        const previous = next - area.step;
+        return { area, previous, next, progress: Math.max(0, Math.min(1, (stars - previous) / area.step)) };
+      }
+    }
+  }
+  return null;
 }

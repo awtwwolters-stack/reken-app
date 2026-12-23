@@ -101,10 +101,10 @@ function init() {
   el('park-button').addEventListener('click', showPark);
   el('summary-park-button').addEventListener('click', showPark);
   el('park-back-button').addEventListener('click', showGreeting);
-  el('story-button').addEventListener('click', () => showStory(firstChapterToRead(activeProfile())));
+  el('story-button').addEventListener('click', () => showStory(firstChapterToRead(activeProfile(), parkArea), parkArea));
   el('story-prev-button').addEventListener('click', () => showStory(storyChapter - 1));
   el('story-next-button').addEventListener('click', () => showStory(storyChapter + 1));
-  el('story-back-button').addEventListener('click', showPark);
+  el('story-back-button').addEventListener('click', () => showPark(storyArea));
   el('story-speak-button').addEventListener('click', speakStory);
   el('shop-buy-button').addEventListener('click', onBuy);
   el('shop-save-button').addEventListener('click', onToggleSaveFor);
@@ -346,13 +346,14 @@ function selectProfile(id) {
 
 function showGreeting() {
   const profile = activeProfile();
+  if (ensureIsland(profile)) saveState(appState); // season 2 (D30): opens at 2000 ★
   el('greeting').textContent = `Hoi ${profile.name}! Klaar om te rekenen?`;
   renderWeek(el('week-dots'), el('week-message'), profile);
   const stars = profile.stars || 0;
   el('star-total').textContent = `★ ${walletStars(profile)} in je spaarpot`;
   if (saveForItem(profile)) renderSaveGoal(el('goal-fill'), el('goal-text'), profile);
-  else renderStarGoal(el('goal-fill'), el('goal-text'), stars);
-  el('park-badge').classList.toggle('hidden', unreadChapters(profile) === 0);
+  else renderStarGoal(el('goal-fill'), el('goal-text'), profile);
+  el('park-badge').classList.toggle('hidden', allUnreadChapters(profile) === 0);
   el('tempo-button').classList.toggle('hidden', !offersTempo(profile));
   el('theme-button').classList.toggle('hidden', !offersThemes(profile));
   // The family goal counts earned stars: buying in the park doesn't move it further away.
@@ -369,15 +370,23 @@ function showGreeting() {
   showScreen('start');
 }
 
-function renderStarGoal(fillEl, textEl, stars) {
-  const goal = starGoal(stars);
-  fillEl.style.width = `${Math.round(goal.progress * 100)}%`;
-  if (!goal.next) {
-    textEl.textContent = 'Alle dieren wonen in je park!';
+function renderStarGoal(fillEl, textEl, profile) {
+  const goal = nextAnimalGoal(profile);
+  fillEl.style.width = `${Math.round((goal ? goal.progress : 1) * 100)}%`;
+  if (!goal) {
+    textEl.textContent = areaOpened(profile, ISLAND_AREA)
+      ? 'Alle dieren wonen in je park en op je eiland!'
+      : 'Alle dieren wonen in je park!';
     return;
   }
   // Only stars still to earn: the earned total itself stays out of sight, next to the spaarpot.
-  textEl.textContent = `Verdien nog ${goal.next - stars} ★: dan komt er een nieuw dier en een nieuw hoofdstuk!`;
+  const where = goal.area === PARK_AREA ? '' : ` ${goal.area.inName}`;
+  textEl.textContent = `Verdien nog ${goal.next - (profile.stars || 0)} ★: dan komt er een nieuw dier${where} en een nieuw hoofdstuk!`;
+}
+
+// "je park" → "Je park"
+function capitalized(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // The spaardoel: how far the spaarpot is towards the chosen item.
@@ -386,13 +395,14 @@ function renderSaveGoal(fillEl, textEl, profile) {
   const wallet = walletStars(profile);
   fillEl.style.width = `${Math.round(Math.min(1, wallet / item.price) * 100)}%`;
   const refusal = buyRefusal(profile, item.id);
+  const area = itemArea(item.id);
   if (wallet < item.price) {
     textEl.textContent = `Je spaart voor ${item.emoji} ${item.name}: nog ${item.price - wallet} ★`;
   } else if (refusal === 'full') {
-    textEl.textContent = `Je hebt genoeg voor ${item.emoji} ${item.name}, maar je park is vol. Koop eerst een stuk grond.`;
+    textEl.textContent = `Je hebt genoeg voor ${item.emoji} ${item.name}, maar ${area.yourName} is vol. Koop eerst een ${area.land.name.toLowerCase()}.`;
   } else {
     textEl.textContent = refusal === null
-      ? `Je hebt genoeg voor ${item.emoji} ${item.name}! Koop hem in je park.`
+      ? `Je hebt genoeg voor ${item.emoji} ${item.name}! Koop het ${area.inName}.`
       : `Je hebt genoeg voor ${item.emoji} ${item.name}! Na je oefeningen van vandaag kun je hem kopen.`;
   }
 }
@@ -414,9 +424,18 @@ function renderWeek(dotsEl, messageEl, profile) {
 let parkSelectedTile = null; // the tile tapped first when moving something
 let shopOfferItemId = null;
 let storyChapter = 0;
+let parkArea = PARK_AREA; // the area on screen: the park or the island (js/island.js)
+let storyArea = PARK_AREA;
 
-function showPark() {
+// Opens `area`, or else the area with a new chapter, or else the newest area the child has.
+function showPark(area) {
   parkSelectedTile = null;
+  const profile = activeProfile();
+  if (!profile) return showProfiles();
+  if (ensureIsland(profile)) saveState(appState);
+  const opened = AREAS.filter((a) => areaOpened(profile, a));
+  parkArea = opened.includes(area) ? area
+    : opened.find((a) => unreadChapters(profile, a) > 0) || opened[opened.length - 1];
   renderPark();
   showScreen('park');
   window.scrollTo(0, 0);
@@ -424,30 +443,56 @@ function showPark() {
 
 function renderPark(message = '') {
   const profile = activeProfile();
-  el('park-title').textContent = `Het park van ${profile.name}`;
+  if (!areaOpened(profile, parkArea)) parkArea = PARK_AREA; // e.g. a restored backup without the island
+  const area = parkArea;
+  el('park-title').textContent = `${area.title} ${profile.name}`;
   el('park-wallet').textContent = `★ ${walletStars(profile)} in je spaarpot`;
-  const unread = unreadChapters(profile);
-  const next = firstChapterToRead(profile);
+  renderAreaSwitch(profile);
+  const unread = unreadChapters(profile, area);
+  const next = firstChapterToRead(profile, area);
   el('story-button').textContent = unread > 0
-    ? `📖 Nieuw hoofdstuk: ${STORY[next].title}`
+    ? `📖 Nieuw hoofdstuk: ${area.story[next].title}`
     : '📖 Lees het verhaal';
   el('story-button').classList.toggle('new', unread > 0);
   renderParkGrid(profile);
   el('park-message').textContent = message || (parkSelectedTile === null
-    ? 'Tik op iets in je park om het te verplaatsen.'
+    ? `Tik op iets ${area.inName} om het te verplaatsen.`
     : 'Tik nu op de plek waar het heen moet.');
-  renderStarGoal(el('park-goal-fill'), el('park-goal-text'), profile.stars || 0);
+  renderStarGoal(el('park-goal-fill'), el('park-goal-text'), profile);
+  el('shop-title').textContent = area.shopName;
   renderShop(profile);
+}
+
+// One button per area the child has (none while there is only the park); a new chapter shows a dot.
+function renderAreaSwitch(profile) {
+  const opened = AREAS.filter((area) => areaOpened(profile, area));
+  const box = el('area-switch');
+  box.innerHTML = '';
+  box.classList.toggle('hidden', opened.length < 2);
+  if (opened.length < 2) return;
+  opened.forEach((area) => {
+    const label = area.switchLabel + (unreadChapters(profile, area) > 0 ? ' \u{1F7E0}' : ''); // 🟠 new chapter
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+    if (area === parkArea) button.classList.add('selected');
+    button.addEventListener('click', () => {
+      if (area === parkArea) return;
+      parkArea = area;
+      parkSelectedTile = null;
+      renderPark();
+    });
+    box.appendChild(button);
+  });
 }
 
 function renderParkGrid(profile) {
   const grid = el('park-grid');
   grid.innerHTML = '';
-  const park = parkOf(profile);
-  parkLayout(profile).forEach((piece, tile) => {
+  grid.className = `park-grid ${parkArea.gridClass}`.trim();
+  const place = areaOf(profile, parkArea);
+  parkLayout(profile, parkArea).forEach((piece, tile) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'park-tile' });
     if (piece) {
-      const thing = piece.kind === 'animal' ? COLLECTION[piece.index] : parkItem(park.items[piece.index].id);
+      const thing = piece.kind === 'animal' ? parkArea.animals[piece.index] : parkItem(place.items[piece.index].id);
       button.textContent = thing ? thing.emoji : '?';
       button.setAttribute('aria-label', thing ? thing.name : 'onbekend');
       if (piece.kind === 'animal') button.classList.add('animal');
@@ -462,11 +507,12 @@ function onParkTile(tile, piece) {
   if (parkSelectedTile === null) {
     if (!piece) return;
     parkSelectedTile = tile;
-    const name = piece.kind === 'animal' ? COLLECTION[piece.index].name : (parkItem(parkOf(activeProfile()).items[piece.index].id) || {}).name;
+    const name = piece.kind === 'animal' ? parkArea.animals[piece.index].name
+      : (parkItem(areaOf(activeProfile(), parkArea).items[piece.index].id) || {}).name;
     renderPark(`${name || 'Dit'}: tik nu op de plek waar het heen moet.`);
     return;
   }
-  if (tile !== parkSelectedTile && moveInPark(activeProfile(), parkSelectedTile, tile)) saveState(appState);
+  if (tile !== parkSelectedTile && moveInPark(activeProfile(), parkSelectedTile, tile, parkArea)) saveState(appState);
   parkSelectedTile = null;
   renderPark();
 }
@@ -482,7 +528,7 @@ function renderShop(profile) {
   const saveFor = parkOf(profile).saveFor;
   const list = el('shop-items');
   list.innerHTML = '';
-  const items = shopItems(profile);
+  const items = shopItems(profile, parkArea);
   items.forEach((item) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'shop-item' });
     button.appendChild(Object.assign(document.createElement('span'), { className: 'shop-emoji', textContent: item.emoji }));
@@ -498,7 +544,7 @@ function renderShop(profile) {
     button.addEventListener('click', () => openShopOffer(item.id));
     list.appendChild(button);
   });
-  const coming = PARK_ITEMS.length - items.filter((item) => item.id !== LAND.id).length;
+  const coming = parkArea.items.length - items.filter((item) => !isLand(item.id)).length;
   if (coming > 0) {
     list.appendChild(Object.assign(document.createElement('p'), {
       className: 'shop-coming', textContent: `Bij de volgende dieren komen er nog ${coming} nieuwe dingen in de winkel.`
@@ -510,16 +556,17 @@ function renderShop(profile) {
 function openShopOffer(itemId) {
   const profile = activeProfile();
   const item = shopItem(profile, itemId);
+  const area = itemArea(itemId);
   const wallet = walletStars(profile);
   const refusal = buyRefusal(profile, itemId);
   const saving = parkOf(profile).saveFor === itemId;
   let text;
   if (refusal === null) {
     const sum = [wallet, '−', item.price, '=', wallet - item.price].join('\u00a0'); // kept on one line
-    const what = itemId === LAND.id ? ` Dan wordt je park ${PARK_COLUMNS} plekken groter.` : '';
+    const what = isLand(itemId) ? ` Dan wordt ${area.yourName} ${PARK_COLUMNS} plekken groter.` : '';
     text = `${item.emoji} ${item.name} kopen voor ${item.price} ★?${what} Je hebt ${wallet} ★. ${sum}, dus dan houd je ${wallet - item.price} ★ over.`;
   } else if (refusal === 'full') {
-    text = `Je park is vol! Koop eerst een ${LAND.emoji} stuk grond voor ${landPrice(profile)} ★: dan krijg je ${PARK_COLUMNS} nieuwe plekken.`;
+    text = `${capitalized(area.yourName)} is vol! Koop eerst een ${area.land.emoji} ${area.land.name.toLowerCase()} voor ${landPrice(profile, area)} ★: dan krijg je ${PARK_COLUMNS} nieuwe plekken.`;
   } else if (wallet < item.price) {
     text = `${item.emoji} ${item.name} kost ${item.price} ★. Je hebt ${wallet} ★, dus je komt nog ${item.price - wallet} ★ tekort. Sparen maar!`;
   } else {
@@ -551,16 +598,17 @@ function onBuy() {
     return;
   }
   saveState(appState);
-  if (itemId === LAND.id) {
+  const area = itemArea(itemId);
+  if (isLand(itemId)) {
     parkSelectedTile = null;
-    renderPark(`Gekocht! Je park is ${PARK_COLUMNS} plekken groter. Wat zet je erop?`);
+    renderPark(`Gekocht! ${capitalized(area.yourName)} is ${PARK_COLUMNS} plekken groter. Wat zet je erop?`);
     el('park-message').scrollIntoView(false); // the new row at the bottom of the grid, and the message
     return;
   }
   const item = parkItem(itemId);
   // The new thing stands ready to be moved: the next tap on a tile puts it there.
   parkSelectedTile = tile;
-  renderPark(`Gekocht! ${item.emoji} staat in je park. Tik op een plek om het daar neer te zetten.`);
+  renderPark(`Gekocht! ${item.emoji} staat ${area.inName}. Tik op een plek om het daar neer te zetten.`);
   el('park-grid').scrollIntoView();
 }
 
@@ -575,25 +623,37 @@ function onToggleSaveFor() {
 }
 
 // The first chapter not read yet, or the newest one to read again.
-function firstChapterToRead(profile) {
-  return Math.min(parkOf(profile).storyRead || 0, chaptersUnlocked(profile) - 1);
+function firstChapterToRead(profile, area = PARK_AREA) {
+  return Math.max(0, Math.min(areaOf(profile, area).storyRead || 0, chaptersUnlocked(profile, area) - 1));
 }
 
-function showStory(chapter) {
+// A chapter of the park's story (season 1) or the island's (season 2).
+function showStory(chapter, area = storyArea) {
   const profile = activeProfile();
   if (!profile) return showProfiles();
-  storyChapter = Math.max(0, Math.min(chapter, chaptersUnlocked(profile) - 1));
-  const before = parkOf(profile).storyRead || 0;
-  markChapterRead(profile, storyChapter);
-  if ((parkOf(profile).storyRead || 0) !== before) saveState(appState);
-  el('story-emoji').textContent = storyChapter === 0 ? '📜' : COLLECTION[storyChapter - 1].emoji;
-  el('story-title').textContent = `${storyChapter + 1}. ${STORY[storyChapter].title}`;
-  el('story-text').textContent = chapterText(storyChapter, profile.name);
-  const isLastUnlocked = storyChapter === chaptersUnlocked(profile) - 1;
-  const goal = starGoal(profile.stars || 0);
-  el('story-next-hint').textContent = !isLastUnlocked ? ''
-    : storyChapter === STORY.length - 1 ? 'Dit was het laatste hoofdstuk. Wordt vervolgd!'
-      : `Verdien nog ${goal.next - (profile.stars || 0)} ★ voor het volgende hoofdstuk.`;
+  if (!areaOpened(profile, area)) area = PARK_AREA;
+  storyArea = area;
+  const unlocked = chaptersUnlocked(profile, area);
+  storyChapter = Math.max(0, Math.min(chapter, unlocked - 1));
+  const before = areaOf(profile, area).storyRead || 0;
+  markChapterRead(profile, storyChapter, area);
+  if ((areaOf(profile, area).storyRead || 0) !== before) saveState(appState);
+  el('story-emoji').textContent = storyChapter === 0 ? area.storyEmoji : area.animals[storyChapter - 1].emoji;
+  el('story-title').textContent = `${storyChapter + 1}. ${area.story[storyChapter].title}`;
+  el('story-text').textContent = chapterText(storyChapter, profile.name, area);
+  el('story-back-button').textContent = area.backLabel;
+  const isLastUnlocked = storyChapter === unlocked - 1;
+  const goal = nextAnimalGoal(profile);
+  const nextArea = AREAS[AREAS.indexOf(area) + 1];
+  let hint = '';
+  if (isLastUnlocked && storyChapter === area.story.length - 1) {
+    hint = nextArea && areaOpened(profile, nextArea)
+      ? `Het verhaal gaat verder ${nextArea.inName}!`
+      : 'Dit was het laatste hoofdstuk. Wordt vervolgd!';
+  } else if (isLastUnlocked && goal) {
+    hint = `Verdien nog ${goal.next - (profile.stars || 0)} ★ voor het volgende hoofdstuk.`;
+  }
+  el('story-next-hint').textContent = hint;
   el('story-prev-button').classList.toggle('hidden', storyChapter === 0);
   el('story-next-button').classList.toggle('hidden', isLastUnlocked);
   el('story-speak-button').classList.toggle('hidden', !canSpeakDutch());
@@ -603,7 +663,7 @@ function showStory(chapter) {
 
 function speakStory() {
   if (!('speechSynthesis' in window) || !activeProfile()) return;
-  speakText(`${STORY[storyChapter].title}. ${chapterText(storyChapter, activeProfile().name)}`);
+  speakText(`${storyArea.story[storyChapter].title}. ${chapterText(storyChapter, activeProfile().name, storyArea, true)}`);
 }
 
 // "Kinderen toevoegen of wijzigen" is for the parent (D28): it opens after holding the button
@@ -1849,8 +1909,8 @@ function showSummary() {
   el('summary-score').textContent = `${totalCorrect} van de ${totalAttempts} goed`;
   el('summary-count').textContent = `${totalAttempts} ${totalAttempts === 1 ? 'som' : 'sommen'} gemaakt`;
   el('summary-stars').textContent = `+${session.starsEarned + bonus} ★ verdiend · ★ ${walletStars(profile)} in je spaarpot`;
-  el('summary-park-badge').classList.toggle('hidden', unreadChapters(profile) === 0);
-  renderStarGoal(el('summary-goal-fill'), el('summary-goal-text'), profile.stars);
+  el('summary-park-badge').classList.toggle('hidden', allUnreadChapters(profile) === 0);
+  renderStarGoal(el('summary-goal-fill'), el('summary-goal-text'), profile);
   renderCelebrations('summary-celebrations', celebrations);
   renderList('summary-strong', strong, 'Nog geen duidelijk sterke vaardigheden deze keer.');
   renderList('summary-practice', needsPractice, 'Niets om extra te oefenen — sterk gedaan!');
@@ -1861,10 +1921,17 @@ function showSummary() {
   autoSpeak(`Klaar! Je hebt ${session.starsEarned + bonus} sterren verdiend. ${celebrations.join(' ').replace(/★/g, 'sterren')}`);
 }
 
-// What the stars earned since `starsBefore` brought: a new animal in the park, the family goal.
+// What the stars earned since `starsBefore` brought: a new animal in the park, the island (season 2)
+// and its animals, the family goal.
 function starCelebrations(profile, starsBefore) {
   const lines = charactersUnlockedBetween(starsBefore, profile.stars)
     .map((character) => `Nieuw in je park: ${character.emoji} ${character.name}! Er is een nieuw hoofdstuk.`);
+  if (ensureIsland(profile)) {
+    lines.push('Er spoelt een fles aan op het strand... Er is een nieuw hoofdstuk!');
+    saveState(appState);
+  }
+  islandAnimalsBetween(profile, starsBefore)
+    .forEach((animal) => lines.push(`Nieuw op je eiland: ${animal.emoji} ${animal.name}! Er is een nieuw hoofdstuk.`));
   if (familyGoalReachedBetween(profile.familyGoal, starsBefore, profile.stars)) {
     lines.push(`Groot doel gehaald: ${profile.familyGoal.text}! Laat het aan je ouders zien.`);
   }

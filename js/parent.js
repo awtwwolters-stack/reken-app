@@ -244,13 +244,27 @@ function renderStars(state, profileId) {
     box.textContent = '';
     return;
   }
-  const park = parkOf(profile);
-  const lastBought = park.items.slice(-5).reverse()
-    .map((bought) => { const item = parkItem(bought.id); return `${item ? `${item.emoji} ${item.name}` : bought.id} (${bought.price})`; });
-  box.textContent = `Sterren: ${profile.stars || 0} verdiend · ${spentStars(profile)} uitgegeven in het park · `
-    + `${walletStars(profile)} in de spaarpot. Verhaal: ${Math.min(park.storyRead || 0, STORY.length)} van ${STORY.length} hoofdstukken gelezen`
-    + ` (${chaptersUnlocked(profile)} vrijgespeeld).`
-    + (lastBought.length ? ` Laatst gekocht: ${lastBought.join(', ')}.` : ' Nog niets gekocht.');
+  // Park and island (D30): the story per season, the last things bought and the land in each.
+  const opened = AREAS.filter((area) => areaOpened(profile, area));
+  const story = opened.map((area, i) => {
+    const read = Math.min(areaOf(profile, area).storyRead || 0, area.story.length);
+    return `seizoen ${i + 1} ${read} van ${area.story.length} gelezen (${chaptersUnlocked(profile, area)} vrijgespeeld)`;
+  }).join(', ');
+  const bought = opened.map((area) => {
+    const place = areaOf(profile, area);
+    const last = place.items.slice(-5).reverse()
+      .map((b) => { const item = parkItem(b.id); return `${item ? `${item.emoji} ${item.name}` : b.id} (${b.price})`; });
+    const land = (place.land || []).length;
+    const parts = last.concat(land ? [`${land}× ${area.land.name.toLowerCase()} (${place.land.reduce((n, p) => n + p, 0)})`] : []);
+    return parts.length ? `${capitalizedName(area.yourName.replace('je ', ''))}: ${parts.join(', ')}` : '';
+  }).filter(Boolean);
+  box.textContent = `Sterren: ${profile.stars || 0} verdiend · ${spentStars(profile)} uitgegeven · `
+    + `${walletStars(profile)} in de spaarpot. Verhaal: ${story}.`
+    + (bought.length ? ` Laatst gekocht: ${bought.join('. ')}.` : ' Nog niets gekocht.');
+}
+
+function capitalizedName(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // Tempo-ronde (js/tempo.js): per kind the record and the latest scores, oldest first.
