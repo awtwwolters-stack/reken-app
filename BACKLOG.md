@@ -1,12 +1,17 @@
 # Reken App — Backlog
 
-_Last updated: 2026-12-20 · Status: see "Now" below._
+_Last updated: 2026-12-23 · Status: see "Now" below._
 
 Size: **S** = small change · **M** = one focused build session · **L** = several sessions
 
 ---
 
-## Now (2026-12-20)
+## Now (2026-12-23)
+
+- **v47 (D29): the park was stuck.** The children said they could buy nothing and the story stopped. Cause (my design, D18): a park holds at most 46 things (60 places minus 14 animals) and stops growing at about 300 ★, while the text promised room "bij het volgende dier"; and the 15th and last chapter comes at 2000 ★. Now a full park sells **een stuk grond** (6 places, 50 ★, each next piece 25 ★ more), and the shop texts say "na je oefeningen van vandaag" (a tempo or theme round alone still doesn't open the shop: the parent kept D19/D24). **Next: season 2 (M-03)**, the story and new animals, with the parent's choices.
+- Check in the next backup: how many pieces of land each child buys, and whether a big spaarpot turns into land at once.
+
+## Earlier (2026-12-20)
 
 - **v46 (D28):** "Kinderen toevoegen of wijzigen" opens only after holding the button 3 seconds.
 - Open from the backup of 2026-12-20: microphone on the old iPad still `service-not-allowed`; proposals waiting for the parent: a tempo round as a practice day, logging why a round ended, an in-between step 11–15 for groep 2.
@@ -153,6 +158,7 @@ The sections "Where we are: V1" and "Roadmap (confirmed 2026-09-23)" below are h
 | D26 | **Groep 2: getallen tot en met 20 herkennen (2026-11-20), the parent's choices:** the groep-2 child practises with **four skills** (category "Getallen tot 20", `curriculum/group-2.js`): *Luister en tik* (the app says a number, tap it among 3–4 cards; the top level puts the mix-ups next to it: 4 next to 14, 6 next to 16, 16 next to 19), *Tel en tik* (dots in ten-frames, tap the number), *Welk getal mist?* (a row of 5 with a gap) and *Zeg het getal* (a big number, the child says it). **No reading, no typing:** for groep 2 everything is read aloud by itself (question, hint, praise, example, summary), answers are big cards (a wrong card fades away) or the 🎤. **A round is 10 sums** (like the thema-ronde), with stars and the own park (the parent reads the story aloud). Slow answers don't hold a kleuter back. **Zeg het getal uses Safari's speech recognition, the parent's choice knowing the voice goes to Apple:** not understood → "zeg het nog een keer" (doesn't count); a first wrong number heard gets one more go; after 2 times not understood, a refused microphone or an iPad without it, the child checks herself (🔊 says the number, then 😊 or 🤔), and **a self-checked sum doesn't move the level**. The log keeps only the numbers heard (not what was said) | S-04 started. The school's goal (getallen tot en met 20 herkennen) as the parent gave it; not checked against the school's own kleuter plan. Not tested on a real iPad: speech recognition, the automatic voice after the Start tap, the old iPad (iOS 15). Decide after a week of use whether speech recognition stays |
 | D27 | **Zeg het getal: the microphone on (2026-12-02), the parent's choice** over self-check only or leaving the skill out: the parent switches on Safari's microphone and Dicteren on every iPad; self-check stays the fallback. A self-checked sum counts as practised (`recordPracticeOnly`: date and number of sums, no result, no level change), and `mergeSkill` takes the level and answers from the side with new answers | Backup of 2026-12-02: 101 of 115 sums self-checked, level stuck at 1. Correction to the analysis of that day: the skill was not picked more often because of the missing date; with 4 skills every skill comes up in every round, about a quarter of the sums each |
 | D28 | **"Kinderen toevoegen of wijzigen" needs a 3-second hold (2026-12-20, v46), the parent's choice** over a pincode: a short tap only shows "Ouders: houd deze knop 3 tellen vast"; holding fills a bar and opens the screen. On an iPad without children, or without Pointer Events, a tap opens it so the parent is never locked out | Backup of 2026-12-20: a child's groep had been raised by one, most likely by the child, because the screen had no check. Levels above the new ceiling are pulled back by `applyCeiling` the next time each skill is practised |
+| D29 | **Een stuk grond for a full park (2026-12-23, v47), the parent's choice** after the children found the park stuck: D18 capped a park at 46 things (60 places minus the 14 animals, reached at about 300 ★) with no way to grow, and told a child with a full park that the next animal would bring room, which it never did. Now, **once less than a row is free**, the shop shows 🟫 *Stuk grond* first: **6 more places for 50 ★, every next piece 25 ★ more** (a full spaarpot buys room, not endless room; a money lesson in rising prices). Land is paid from the spaarpot like anything else, can be a spaardoel, is never refused as "full", and is kept from both iPads when they sync (`park.land`: the prices paid). A full park now says "Koop eerst een stuk grond". Options weighed: selling things back (feels like losing, no new goal) and season 2 (the real fix, M-03, next). Shop texts: "Kopen kan na je oefeningen van vandaag" instead of "na het rekenen", which confused children who had just done a theme round; the parent kept D19/D24 (a tempo or theme round alone doesn't open the shop). |
 | D8 | **Stars get a direction (2026-09-24):** visible next goal, a character collection (one animal per milestone, the seed of M-02), and an optional family reward set by the parent. Auto-continue 1.5 s after a correct answer | Stars stay never-spent; spending comes with M-02 |
 
 ## Roadmap (confirmed 2026-09-23)
@@ -205,6 +211,7 @@ Driven by **triggers, not dates**: several steps depend on what the test shows o
 | 2026-11-15 | School test, groep-3 child: Hoeveelheid? 5, Teken de splitsing 6, the rest 10 | Backup: "Hoeveel stippen?" 22 of 22 right at 9 s a sum (counting the rekenrek picture); splitsen 91% | D25 (tempo); the rest to the parent (see Now) |
 | 2026-10-11 | Parent: hard to scan who did what in Ouder overzicht | Sessions were listed per chosen child only | All children in one list with the name first; a 7-day table per child |
 | 2026-09-28 | Groep-3 and groep-5 siblings excited and want to practise | Groep-3 goals (De Wereld in Getallen and SLO sources): counting to 20 with the five-structure, splitsen incl. vriendjes van 10, + and − to 10 then 20 | D9: groep-3 skills with dot pictures, 5-minute sessions, 🔊; simulated groep-3 child: levels settle at the child's real level, 0 repeats in 100 sums |
+| 2026-12-23 | Children: "het park werkt niet meer, we kunnen niets kopen, het verhaal gaat niet verder" | Reproduced with a child of 2600 ★: a park holds at most 46 things and stopped growing at about 300 ★, the "vol" text promised room that never came, and chapter 15 (2000 ★) was the last; the groep-3 child had 1.127 ★ on 25 October. Real data not checked | Een stuk grond for a full park (D29); season 2 of the story next (M-03) |
 
 ## Aansluiting lesmethode (checked 2026-09-29)
 
@@ -290,7 +297,7 @@ These must be done before daily use. Without them the test won't tell us whether
 |---|---|---|
 | ~~M-01~~ ✅ | Light motivation (D7): stars (never lost), level-up celebrations, milestones, weekdoel week dots, weeks-in-a-row shown only as good news, effort praise | S |
 | ~~M-02~~ ✅ | Story/character progression: Mijn park with a running story and a spaarpot (D18) | L |
-| M-03 | Season 2 of the story, before the first child reaches 2000 ★ (about February 2027): new chapters, new animals or a new place, new shop items. Decide with what the children liked in season 1 | M |
+| M-03 | **Now, the story has ended:** season 2 of the story (the estimate "before 2000 ★, about February 2027" was too late: the groep-3 child already had 1.127 ★ on 25 October). New chapters, new animals or a new place, new shop items. Decide with what the children liked in season 1 | M |
 
 ## LATER — Phase 5: siblings and moving up a year
 

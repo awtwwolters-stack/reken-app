@@ -6,13 +6,21 @@
 // spaarpot: what is left of the earned stars after the prices of everything bought. So buying
 // never takes away an animal or a chapter.
 //
-// profile.park = { items: [{ id, price, tile }], animalTiles: { animalIndex: tile }, storyRead, saveFor }
-// The price paid is stored with each item, so the spaarpot stays right if a price changes later.
+// profile.park = { items: [{ id, price, tile }], animalTiles: { animalIndex: tile }, storyRead, saveFor,
+//   land: [price paid for each stuk grond] }
+// The price paid is stored with each item and piece of land, so the spaarpot stays right if a price
+// changes later.
 
 const PARK_COLUMNS = 6;
 const PARK_START_ROWS = 3;
 // Every new animal opens one more row ("a new piece of park"), up to this many.
 const PARK_MAX_ROWS = 10;
+
+// Een stuk grond (BACKLOG D29): one more row, bought with stars, in the shop once less than a row
+// is free. Each piece costs more than the one before, so a full spaarpot buys room, not endless room.
+const LAND = { id: 'grond', emoji: '\u{1F7EB}', name: 'Stuk grond', chapter: 0 };
+const LAND_FIRST_PRICE = 50;
+const LAND_PRICE_STEP = 25;
 
 // The shop. `chapter`: the story chapter that brings the item into the shop (0 = from the start).
 // Small 3-10 (something after every session), middle 25-60 (save 1-2 sessions), big 80-250
@@ -147,7 +155,9 @@ function parkItem(id) {
 }
 
 function spentStars(profile) {
-  return parkOf(profile).items.reduce((n, item) => n + (item.price || 0), 0);
+  const park = parkOf(profile);
+  return park.items.reduce((n, item) => n + (item.price || 0), 0)
+    + (park.land || []).reduce((n, price) => n + (price || 0), 0);
 }
 
 // The spaarpot: earned minus spent.
@@ -176,8 +186,12 @@ function chapterText(chapter, name) {
   return STORY[chapter].text.replace(/\{naam\}/g, name || 'je');
 }
 
+function landRows(profile) {
+  return (parkOf(profile).land || []).length;
+}
+
 function parkRows(profile) {
-  return Math.min(PARK_MAX_ROWS, PARK_START_ROWS + animalsInPark(profile));
+  return Math.min(PARK_MAX_ROWS, PARK_START_ROWS + animalsInPark(profile)) + landRows(profile);
 }
 
 function parkTileCount(profile) {
@@ -187,12 +201,29 @@ function parkTileCount(profile) {
 // Room for things you buy: what is free now, and never so much that an animal still to come would
 // find the full-grown park without a place.
 function maxParkItems(profile) {
-  return Math.min(parkTileCount(profile) - animalsInPark(profile), PARK_MAX_ROWS * PARK_COLUMNS - COLLECTION.length);
+  return Math.min(parkTileCount(profile) - animalsInPark(profile),
+    (PARK_MAX_ROWS + landRows(profile)) * PARK_COLUMNS - COLLECTION.length);
+}
+
+function landPrice(profile) {
+  return LAND_FIRST_PRICE + LAND_PRICE_STEP * landRows(profile);
+}
+
+// Land is for sale once less than a row is free.
+function landOffered(profile) {
+  return maxParkItems(profile) - parkOf(profile).items.length < PARK_COLUMNS;
+}
+
+// A shop item with this child's price: land costs more with every piece bought.
+function shopItem(profile, id) {
+  if (id === LAND.id) return Object.assign({ price: landPrice(profile) }, LAND);
+  return parkItem(id);
 }
 
 function shopItems(profile) {
   const chapters = chaptersUnlocked(profile);
-  return PARK_ITEMS.filter((item) => item.chapter < chapters);
+  const items = PARK_ITEMS.filter((item) => item.chapter < chapters);
+  return landOffered(profile) ? [shopItem(profile, LAND.id)].concat(items) : items;
 }
 
 // Buying happens after practising: on a day this child finished a session (on any iPad).
@@ -201,13 +232,13 @@ function shopOpenToday(profile, today = new Date()) {
 }
 
 // Why this item can't be bought now, or null: 'locked' (later chapter), 'closed' (not practised
-// today), 'tooExpensive', 'full'.
+// today), 'tooExpensive', 'full' (land is never refused for that: it makes room).
 function buyRefusal(profile, itemId, today = new Date()) {
-  const item = parkItem(itemId);
+  const item = shopItem(profile, itemId);
   if (!item || item.chapter >= chaptersUnlocked(profile)) return 'locked';
   if (!shopOpenToday(profile, today)) return 'closed';
   if (walletStars(profile) < item.price) return 'tooExpensive';
-  if (parkOf(profile).items.length >= maxParkItems(profile)) return 'full';
+  if (itemId !== LAND.id && parkOf(profile).items.length >= maxParkItems(profile)) return 'full';
   return null;
 }
 
@@ -244,9 +275,16 @@ function saveParkLayout(profile, tiles) {
   });
 }
 
-// Buys an item and puts it on the first free tile. Returns that tile, or null when refused.
+// Buys an item and puts it on the first free tile. Returns that tile, or null when refused. Land
+// adds a row at the bottom; it returns that row's first tile.
 function buyItem(profile, itemId, today = new Date()) {
   if (buyRefusal(profile, itemId, today)) return null;
+  if (itemId === LAND.id) {
+    const park = ensurePark(profile);
+    park.land = (park.land || []).concat(landPrice(profile));
+    if (park.saveFor === LAND.id) park.saveFor = null;
+    return parkTileCount(profile) - PARK_COLUMNS;
+  }
   const item = parkItem(itemId);
   const tiles = parkLayout(profile);
   const tile = tiles.indexOf(null);
@@ -272,8 +310,9 @@ function setSaveFor(profile, itemId) {
   ensurePark(profile).saveFor = itemId;
 }
 
-// The item the child saves for, while it is in the shop.
+// The item the child saves for, while it is in the shop (land at its current price).
 function saveForItem(profile) {
-  const item = parkItem(parkOf(profile).saveFor);
+  const item = shopItem(profile, parkOf(profile).saveFor);
+  if (item && item.id === LAND.id && !landOffered(profile)) return null; // room again: no land in the shop
   return item && item.chapter < chaptersUnlocked(profile) ? item : null;
 }

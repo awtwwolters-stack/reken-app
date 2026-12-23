@@ -389,11 +389,11 @@ function renderSaveGoal(fillEl, textEl, profile) {
   if (wallet < item.price) {
     textEl.textContent = `Je spaart voor ${item.emoji} ${item.name}: nog ${item.price - wallet} ★`;
   } else if (refusal === 'full') {
-    textEl.textContent = `Je hebt genoeg voor ${item.emoji} ${item.name}, maar je park is vol. Bij het volgende dier komt er ruimte.`;
+    textEl.textContent = `Je hebt genoeg voor ${item.emoji} ${item.name}, maar je park is vol. Koop eerst een stuk grond.`;
   } else {
     textEl.textContent = refusal === null
       ? `Je hebt genoeg voor ${item.emoji} ${item.name}! Koop hem in je park.`
-      : `Je hebt genoeg voor ${item.emoji} ${item.name}! Na het rekenen kun je hem kopen.`;
+      : `Je hebt genoeg voor ${item.emoji} ${item.name}! Na je oefeningen van vandaag kun je hem kopen.`;
   }
 }
 
@@ -471,12 +471,13 @@ function onParkTile(tile, piece) {
   renderPark();
 }
 
-// "Na het rekenen": on a day this child finished a session.
+// "Na het rekenen": on a day this child finished a session ("Start mijn oefeningen"; a tempo or
+// theme round alone doesn't open it, D19/D24).
 function renderShop(profile) {
   const open = shopOpenToday(profile);
   el('shop-status').textContent = open
     ? 'De winkel is open! Tik op iets om het te kopen.'
-    : 'Kijken mag altijd. Kopen kan na het rekenen.';
+    : 'Kijken mag altijd. Kopen kan na je oefeningen van vandaag.';
   const wallet = walletStars(profile);
   const saveFor = parkOf(profile).saveFor;
   const list = el('shop-items');
@@ -497,7 +498,7 @@ function renderShop(profile) {
     button.addEventListener('click', () => openShopOffer(item.id));
     list.appendChild(button);
   });
-  const coming = PARK_ITEMS.length - items.length;
+  const coming = PARK_ITEMS.length - items.filter((item) => item.id !== LAND.id).length;
   if (coming > 0) {
     list.appendChild(Object.assign(document.createElement('p'), {
       className: 'shop-coming', textContent: `Bij de volgende dieren komen er nog ${coming} nieuwe dingen in de winkel.`
@@ -508,20 +509,21 @@ function renderShop(profile) {
 // What it costs and what is left over: the money lesson in one sum.
 function openShopOffer(itemId) {
   const profile = activeProfile();
-  const item = parkItem(itemId);
+  const item = shopItem(profile, itemId);
   const wallet = walletStars(profile);
   const refusal = buyRefusal(profile, itemId);
   const saving = parkOf(profile).saveFor === itemId;
   let text;
   if (refusal === null) {
     const sum = [wallet, '−', item.price, '=', wallet - item.price].join('\u00a0'); // kept on one line
-    text = `${item.emoji} ${item.name} kopen voor ${item.price} ★? Je hebt ${wallet} ★. ${sum}, dus dan houd je ${wallet - item.price} ★ over.`;
+    const what = itemId === LAND.id ? ` Dan wordt je park ${PARK_COLUMNS} plekken groter.` : '';
+    text = `${item.emoji} ${item.name} kopen voor ${item.price} ★?${what} Je hebt ${wallet} ★. ${sum}, dus dan houd je ${wallet - item.price} ★ over.`;
   } else if (refusal === 'full') {
-    text = 'Je park is vol! Bij het volgende dier komt er meer ruimte.';
+    text = `Je park is vol! Koop eerst een ${LAND.emoji} stuk grond voor ${landPrice(profile)} ★: dan krijg je ${PARK_COLUMNS} nieuwe plekken.`;
   } else if (wallet < item.price) {
     text = `${item.emoji} ${item.name} kost ${item.price} ★. Je hebt ${wallet} ★, dus je komt nog ${item.price - wallet} ★ tekort. Sparen maar!`;
   } else {
-    text = `${item.emoji} ${item.name} kost ${item.price} ★. Je hebt genoeg! Na het rekenen kun je het kopen.`;
+    text = `${item.emoji} ${item.name} kost ${item.price} ★. Je hebt genoeg! Na je oefeningen van vandaag kun je het kopen.`;
   }
   shopOfferItemId = itemId;
   el('shop-offer-text').textContent = text;
@@ -549,6 +551,12 @@ function onBuy() {
     return;
   }
   saveState(appState);
+  if (itemId === LAND.id) {
+    parkSelectedTile = null;
+    renderPark(`Gekocht! Je park is ${PARK_COLUMNS} plekken groter. Wat zet je erop?`);
+    el('park-message').scrollIntoView(false); // the new row at the bottom of the grid, and the message
+    return;
+  }
   const item = parkItem(itemId);
   // The new thing stands ready to be moved: the next tap on a tile puts it there.
   parkSelectedTile = tile;

@@ -278,6 +278,42 @@ function parkProblems(today = new Date()) {
   const after = parkLayout(rich).map(piece);
   if (after[last] !== before[0] || after[0] !== before[last]) problems.push('Park: verplaatsen zet de dingen niet op hun nieuwe plek');
   if (JSON.stringify(before.slice().sort()) !== JSON.stringify(after.slice().sort())) problems.push('Park: verplaatsen laat iets verdwijnen');
+
+  // A full park sells land (D29): a row of places more, each piece dearer than the last.
+  const sellsLand = (child) => shopItems(child).some((item) => item.id === LAND.id);
+  if (!sellsLand(rich)) problems.push('Park: een vol park verkoopt geen grond');
+  if (buyRefusal(rich, LAND.id, today) !== null) problems.push('Park: een vol park weigert grond');
+  const landCost = landPrice(rich);
+  const walletBefore = walletStars(rich);
+  const roomBefore = maxParkItems(rich);
+  if (buyItem(rich, LAND.id, today) === null) return problems.concat('Park: grond kopen lukt niet');
+  if (maxParkItems(rich) !== roomBefore + PARK_COLUMNS) problems.push('Park: grond geeft geen rij nieuwe plekken');
+  if (walletStars(rich) !== walletBefore - landCost) problems.push('Park: grond haalt de prijs niet uit de spaarpot');
+  if (landPrice(rich) !== landCost + LAND_PRICE_STEP) problems.push('Park: het volgende stuk grond wordt niet duurder');
+  if (sellsLand(rich)) problems.push('Park: er is grond te koop terwijl er nog een rij vrij is');
+  let extra = 0;
+  while (extra < 50 && !buyRefusal(rich, cheapest.id, today)) {
+    if (buyItem(rich, cheapest.id, today) === null) break;
+    extra += 1;
+  }
+  if (extra !== PARK_COLUMNS) problems.push(`Park: op een nieuw stuk grond passen ${extra} dingen in plaats van ${PARK_COLUMNS}`);
+  if (parkLayout(rich).filter(Boolean).length !== parkOf(rich).items.length + animalsInPark(rich)) problems.push('Park: op de grond heeft niet alles een eigen plek');
+  if (!sellsLand(rich)) problems.push('Park: een weer vol park verkoopt geen grond meer');
+  // Land bought on two iPads before they sync: both pieces are kept, and the items too.
+  const synced = { stars: 400, practiceDays: [], park: { items: [], animalTiles: {}, storyRead: 1, saveFor: null, land: [50] } };
+  const landHere = copyData(synced);
+  landHere.park.land.push(75);
+  const itemThere = copyData(synced);
+  itemThere.park.items.push({ id: 'tulp', price: 3, tile: 2 });
+  const together = mergeProfile(synced, landHere, itemThere);
+  if ((together.park.land || []).join() !== '50,75' || together.park.items.length !== 1) problems.push('Park: gekochte grond gaat verloren bij het samenvoegen');
+  if (walletStars(together) !== 400 - 50 - 75 - 3) problems.push('Park: de spaarpot klopt niet na het samenvoegen van grond');
+  // Without a common start (an iPad's first link) the fullest park wins, but land is never lost.
+  const firstLink = mergeProfile(null, landHere, Object.assign(copyData(itemThere), { park: Object.assign(copyData(itemThere.park), { land: [] }) }));
+  if ((firstLink.park.land || []).join() !== '50,75') problems.push('Park: grond gaat verloren bij een eerste koppeling');
+  // A spaardoel on land disappears with the land from the shop once there is room again.
+  const saver = { stars: 30, practiceDays: [], park: { items: [], animalTiles: {}, storyRead: 0, saveFor: LAND.id } };
+  if (saveForItem(saver)) problems.push('Park: een spaardoel op grond blijft staan terwijl er geen grond te koop is');
   return problems;
 }
 

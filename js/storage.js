@@ -258,7 +258,8 @@ function mergeTempo(base, local, remote, hasBase) {
 // Bought items are only ever added at the end (js/park.js buyItem). What was in the base stays,
 // each where the side that moved it put it; what either side bought since is all kept, so an item
 // bought on two iPads is there twice (and paid twice). Clashing tiles are sorted out by
-// parkLayout(), which puts a second item on a tile on the first free one.
+// parkLayout(), which puts a second item on a tile on the first free one. Land (D29) is only ever
+// added too: every piece either side bought is kept, like the items.
 function mergePark(base, local, remote, hasBase) {
   if (!local || !remote) return local || remote;
   if (hasBase && sameData(local, base)) return remote;
@@ -269,18 +270,28 @@ function mergePark(base, local, remote, hasBase) {
   const remoteItems = remote.items || [];
   const startsWithBase = (items) => baseItems.every((item, i) => items[i] && items[i].id === item.id);
   if (!hasBase || !startsWithBase(localItems) || !startsWithBase(remoteItems)) {
-    return localItems.length > remoteItems.length ? local : remote; // no common start: the fullest park
+    // No common start: the fullest park, with the most land either side bought.
+    const fullest = localItems.length > remoteItems.length ? local : remote;
+    const other = fullest === local ? remote : local;
+    if ((other.land || []).length <= (fullest.land || []).length) return fullest;
+    return Object.assign({}, fullest, { land: other.land });
   }
   const items = baseItems.map((item, i) => Object.assign({}, remoteItems[i], {
     tile: pickChanged(item.tile, localItems[i].tile, remoteItems[i].tile, true)
   }));
   items.push(...remoteItems.slice(baseItems.length), ...localItems.slice(baseItems.length));
-  return Object.assign({}, remote, {
+  const merged = Object.assign({}, remote, {
     items,
     animalTiles: pickChanged(b.animalTiles, local.animalTiles, remote.animalTiles, true),
     storyRead: Math.max(local.storyRead || 0, remote.storyRead || 0),
     saveFor: pickChanged(b.saveFor, local.saveFor, remote.saveFor, true)
   });
+  if (b.land || local.land || remote.land) {
+    const baseLand = b.land || [];
+    const since = (land) => (land || []).slice(baseLand.length);
+    merged.land = baseLand.concat(since(remote.land), since(local.land));
+  }
+  return merged;
 }
 
 // Combines this iPad's copy of a child (`local`) with the cloud's (`remote`), keeping what each did
